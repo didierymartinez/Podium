@@ -48,6 +48,12 @@ const serverSchema = z.object({
   /** Plantilla de utilidad aprobada ({{1}} escuela, {{2}} resumen, {{3}} enlace) e idioma. */
   WHATSAPP_TEMPLATE: z.string().optional(),
   WHATSAPP_TEMPLATE_LANG: z.string().optional(),
+  /** AlDía (#84): API y credenciales de la app `podium`; sin ellas la integración queda apagada. */
+  ALDIA_API_URL: z.url().optional(),
+  ALDIA_CLIENT_ID: z.string().optional(),
+  ALDIA_CLIENT_SECRET: z.string().optional(),
+  /** Secretos de firma de los webhooks de AlDía, separados por coma (dos durante la rotación). */
+  ALDIA_WEBHOOK_SECRETS: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

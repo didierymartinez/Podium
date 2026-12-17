@@ -2193,3 +2193,78 @@ export const gymCheckins = pgTable(
   },
   (t) => [uniqueIndex("gym_checkins_daily_uq").on(t.athleteId, t.checkedInOn)],
 );
+
+// ---------------------------------------------------------------------------
+// Integración con AlDía (#84): los cobros de las escuelas migradas los lleva AlDía
+// ---------------------------------------------------------------------------
+
+/** Escuela conectada con AlDía. Con `enabled`, AlDía cobra desde `startsOn` y Podium deja de generar mensualidades. */
+export const aldiaLinks = pgTable("aldia_links", {
+  schoolId: uuid("school_id")
+    .primaryKey()
+    .references(() => schools.id, { onDelete: "cascade" }),
+  businessId: uuid("business_id").notNull().unique(),
+  enabled: boolean("enabled").notNull().default(false),
+  startsOn: date("starts_on").notNull(),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastSyncError: text("last_sync_error"),
+  ...timestamps,
+});
+
+/** Estado de la suscripción de AlDía por matrícula, alimentado por la sincronización y los webhooks. */
+export const aldiaStates = pgTable(
+  "aldia_states",
+  {
+    enrollmentId: uuid("enrollment_id")
+      .primaryKey()
+      .references(() => enrollments.id, { onDelete: "cascade" }),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    athleteId: uuid("athlete_id")
+      .notNull()
+      .references(() => athletes.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id").notNull(),
+    status: text("status").notNull(),
+    price: integer("price").notNull(),
+    paidThrough: date("paid_through"),
+    /** Momento del último evento aplicado: los eventos viejos que llegan tarde no lo pisan. */
+    eventAt: timestamp("event_at", { withTimezone: true }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("aldia_states_subscription_uq").on(t.subscriptionId),
+    index("aldia_states_athlete_idx").on(t.athleteId),
+  ],
+);
+
+/** Eventos de AlDía ya procesados (los webhooks pueden llegar repetidos). */
+export const aldiaEvents = pgTable("aldia_events", {
+  eventId: uuid("event_id").primaryKey(),
+  schoolId: uuid("school_id")
+    .notNull()
+    .references(() => schools.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Pagos registrados en AlDía para escuelas migradas (espejo para caja y reportes de Podium). */
+export const aldiaPayments = pgTable(
+  "aldia_payments",
+  {
+    aldiaPaymentId: uuid("aldia_payment_id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    guardianId: uuid("guardian_id").references(() => guardians.id, { onDelete: "set null" }),
+    amount: integer("amount").notNull(),
+    channel: text("channel").notNull(),
+    receivedOn: date("received_on").notNull(),
+    receiptNumber: integer("receipt_number").notNull(),
+    status: text("status").notNull(),
+    recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
+    ...timestamps,
+  },
+  (t) => [index("aldia_payments_school_day_idx").on(t.schoolId, t.receivedOn)],
+);

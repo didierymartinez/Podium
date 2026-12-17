@@ -20,6 +20,8 @@ import {
   voidInvoice,
 } from "@/modules/billing/invoices";
 import { disconnectPaymentAccount, paymentAccountSchema, savePaymentAccount } from "@/modules/billing/online";
+import { routeManualPayment } from "@/modules/aldia/aldia";
+import { aldiaClient } from "@/modules/aldia/config";
 import { manualPaymentSchema, recordPayment, voidPayment } from "@/modules/billing/payments";
 import { readBillingPolicy } from "@/modules/billing/policy";
 import { sendManualReminders } from "@/modules/billing/reminders";
@@ -120,6 +122,22 @@ export async function recordPaymentAction(
     invoiceIds: form.getAll("invoiceIds").map(String),
   });
   if (!parsed.success) return fail(parsed.error);
+  // Escuela migrada a AlDía (#84): si el acudiente no debe cuentas de antes de migrar, el pago va a AlDía.
+  const aldia = aldiaClient();
+  if (aldia) {
+    if (parsed.data.paidOn > m.today) return { ok: false, message: "La fecha del pago no puede ser futura." };
+    const routed = await routeManualPayment(
+      db,
+      aldia,
+      m.ctx,
+      { ...parsed.data, reference: parsed.data.reference ?? null },
+      f.text("requestId") || crypto.randomUUID(),
+    );
+    if (!routed.ok) return { ok: false, message: "No pudimos registrar el pago en AlDía. Intenta de nuevo en un momento." };
+    if (routed.route === "aldia") {
+      redirect(`/${slug}/cobros/pagos?aldia=${routed.receiptNumber}`);
+    }
+  }
   const result = await recordPayment(db, storage(), m.full, parsed.data, m.today, m.policy);
   if (!result.ok) {
     const messages = {

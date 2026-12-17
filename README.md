@@ -14,6 +14,7 @@ Pendientes, avances y trabajo realizado viven en los [issues de GitHub](https://
 - WhatsApp, avisos e invitaciones: [`docs/WHATSAPP_COMUNICACIONES.md`](docs/WHATSAPP_COMUNICACIONES.md)
 - Registro de escuelas (self-service): [`docs/ONBOARDING_ESCUELAS.md`](docs/ONBOARDING_ESCUELAS.md)
 - Arquitectura y plan de migración: [`docs/ARQUITECTURA_Y_MIGRACION.md`](docs/ARQUITECTURA_Y_MIGRACION.md)
+- Integración con AlDía (cobros de las escuelas migradas): [`docs/INTEGRACION_ALDIA.md`](docs/INTEGRACION_ALDIA.md)
 - Evaluación de tecnologías Google: [`docs/EVALUACION_GOOGLE.md`](docs/EVALUACION_GOOGLE.md)
 - Evaluación: gimnasios y entrenamiento personalizado: [`docs/EVALUACION_GIMNASIOS.md`](docs/EVALUACION_GIMNASIOS.md)
 - Decisión: app nativa frente a la PWA: [`docs/APP_NATIVA.md`](docs/APP_NATIVA.md)

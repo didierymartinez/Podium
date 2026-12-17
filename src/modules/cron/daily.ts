@@ -22,6 +22,8 @@ import type { ProviderKeys } from "@/modules/payments/provider";
 import { wompiCardApi, type CardApi } from "@/modules/subscription/podium-wompi";
 import { runSubscriptionJob } from "@/modules/subscription/subscription";
 import { cronSchools, type CronSchool } from "./schools";
+import { getLink, syncSchool } from "@/modules/aldia/aldia";
+import type { AlDiaClient } from "@/modules/aldia/sdk";
 import { awardBadges } from "@/modules/badges/badges";
 import { notifyLoadSpikes } from "@/modules/training/periodization";
 import { issuePending } from "@/modules/einvoicing/einvoicing";
@@ -58,7 +60,15 @@ export type JobDeps = {
   einvoiceProvider?: EInvoiceProvider;
   /** WhatsApp automático (#64), si hay credenciales. */
   whatsapp?: DeliveryChannels["whatsapp"];
+  /** AlDía (#84): si está configurado, sincroniza las escuelas conectadas. */
+  aldia?: AlDiaClient | null;
 };
+
+/** Con AlDía encendido, las mensualidades desde `startsOn` las genera AlDía y no Podium. */
+async function billedByAldia(db: Database, schoolId: string, today: string) {
+  const link = await getLink(db, schoolId);
+  return !!link?.enabled && `${today.slice(0, 7)}-01` >= link.startsOn;
+}
 
 export const createDailyJobs = (deps: JobDeps): Record<string, DailyJob> => ({
   // Primero la suscripción: define si la escuela sigue activa o pasa a solo lectura.
@@ -77,12 +87,21 @@ export const createDailyJobs = (deps: JobDeps): Record<string, DailyJob> => ({
   // Desde el día de generación crea las mensualidades que falten (incluye ingresos a mitad de mes).
   invoicesGenerated: async (db, school, today) => {
     if (!(await commsEnabled(db, school.id))) return 0;
+    if (await billedByAldia(db, school.id, today)) return 0;
     const policy = await billingPolicyOf(db, school.id);
     if (Number(today.slice(8, 10)) < policy.generationDay) return 0;
     return (await generateMonth(db, systemCtx(school), today.slice(0, 7), today, policy)).invoices;
   },
+  // Los recargos solo tocan cuentas de Podium; en escuelas migradas quedan las de antes de AlDía.
   lateFees: async (db, school, today) =>
     addLateFees(db, systemCtx(school), today, await billingPolicyOf(db, school.id)),
+  // Repara lo que no se haya sincronizado al matricular o retirar (es idempotente).
+  aldiaSynced: async (db, school, today) => {
+    if (!deps.aldia || !(await getLink(db, school.id))) return 0;
+    const r = await syncSchool(db, deps.aldia, school.id, today);
+    if (r.errors.length) console.error("[aldia] sync", school.slug, r.errors.slice(0, 3));
+    return r.created + r.cancelled;
+  },
   onlinePaymentsReconciled: async (db, school, _today, now) =>
     reconcileIntents(db, wompiProvider(), school, now, await billingPolicyOf(db, school.id)),
   collectionFollowUps: (db, school, today) => runCollectionFollowUps(db, school, today),

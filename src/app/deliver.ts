@@ -10,6 +10,8 @@ import { awardBadges } from "@/modules/badges/badges";
 import { alegraProvider } from "@/modules/einvoicing/alegra";
 import { issuePending } from "@/modules/einvoicing/einvoicing";
 import { deliverPending } from "@/modules/notifications/delivery";
+import { getLink, syncSchool } from "@/modules/aldia/aldia";
+import { aldiaClient } from "@/modules/aldia/config";
 
 export const appUrl = () => serverEnv().NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
@@ -56,5 +58,23 @@ export function einvoiceSoon(school: { id: string; timezone: string }) {
     await issuePending(db, school.id, alegraProvider(), todayIn(school.timezone)).catch((err) =>
       console.error("[factura electrónica]", err),
     );
+  });
+}
+
+/**
+ * Lleva a AlDía las matrículas que cambiaron (#84), después de responder. Si falla, el proceso diario
+ * (`aldiaSynced`) lo repara: la sincronización es idempotente.
+ */
+export function aldiaSyncSoon(school: { id: string; timezone: string }, enrollmentIds: string[]) {
+  const client = aldiaClient();
+  if (!client || !enrollmentIds.length) return;
+  after(async () => {
+    try {
+      if (!(await getLink(db, school.id))) return;
+      const r = await syncSchool(db, client, school.id, todayIn(school.timezone), { enrollmentIds });
+      if (r.errors.length) console.error("[aldia] sync", r.errors);
+    } catch (err) {
+      console.error("[aldia] sync", err instanceof Error ? err.message : err);
+    }
   });
 }

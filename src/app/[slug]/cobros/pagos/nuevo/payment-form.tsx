@@ -39,6 +39,8 @@ export function PaymentForm({
     {},
   );
   const [guardianId, setGuardianId] = useState(initialGuardianId);
+  // Clave de idempotencia del formulario: un doble envío no registra dos pagos en AlDía (#84).
+  const [requestId] = useState(() => crypto.randomUUID());
   const [query, setQuery] = useState("");
   const open = invoices.filter((i) => i.guardianId === guardianId);
   const [picked, setPicked] = useState<string[]>(initialInvoiceId ? [initialInvoiceId] : []);
@@ -57,6 +59,7 @@ export function PaymentForm({
   return (
     <form onSubmit={submitWithoutReset(action)}>
       <input type="hidden" name="guardianId" value={guardianId} />
+      <input type="hidden" name="requestId" value={requestId} />
       {chosen.map((id) => (
         <input key={id} type="hidden" name="invoiceIds" value={id} />
       ))}
