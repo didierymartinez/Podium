@@ -23,7 +23,7 @@ import { findGuardianByPhone } from "@/modules/athletes/guardians";
 import { clearInjury, reportInjury } from "@/modules/attendance/injuries";
 import { launchCampaign } from "@/modules/athletes/reenrollment";
 import { parseCOP } from "@/lib/money";
-import { deliverSoon } from "../../deliver";
+import { aldiaSyncSoon, deliverSoon } from "../../deliver";
 import { chargeEnrollmentFee } from "@/modules/billing/invoices";
 import { readBillingPolicy } from "@/modules/billing/policy";
 import {
@@ -122,6 +122,7 @@ export async function createAthleteAction(
   if (!result.ok) return { ok: false, code: result.error, message: ATHLETE_ERROR_MESSAGES[result.error] };
   if (result.enrollmentId && enrollment.success && enrollment.data.status === "ACTIVE") {
     await chargeFee(manager, slug, result.enrollmentId);
+    aldiaSyncSoon(manager.school, [result.enrollmentId]);
   }
   redirect(`/${slug}/alumnos/${result.athleteId}`);
 }
@@ -170,6 +171,7 @@ export async function enrollAction(
   const result = await enrollAthlete(db, manager.ctx, athleteId, enrollment.data);
   if (!result.ok) return { ok: false, code: result.error, message: ATHLETE_ERROR_MESSAGES[result.error] };
   if (enrollment.data.status === "ACTIVE") await chargeFee(manager, slug, result.enrollmentId);
+  aldiaSyncSoon(manager.school, [result.enrollmentId]);
   refresh();
   return { ok: true, message: "Matrícula creada" };
 }
@@ -208,6 +210,7 @@ export async function changeStatusAction(
   if (!result.ok) return { ok: false, message: ATHLETE_ERROR_MESSAGES[result.error] };
   // Al activar una preinscripción se cobra la matrícula (una sola vez por matrícula).
   if (change.to === "ACTIVE") await chargeFee(manager, slug, enrollmentId);
+  aldiaSyncSoon(manager.school, [enrollmentId]);
   refresh();
   return { ok: true, message: "Matrícula actualizada" };
 }

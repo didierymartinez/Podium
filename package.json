@@ -15,7 +15,8 @@
     "db:migrate": "tsx scripts/migrate.mts",
     "db:setup": "./scripts/db-setup-local.sh",
     "db:studio": "drizzle-kit studio",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "aldia": "tsx scripts/aldia.mts"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

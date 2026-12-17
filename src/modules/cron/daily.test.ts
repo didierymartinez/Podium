@@ -71,6 +71,7 @@ describe.skipIf(!testDatabaseUrl)("tareas diarias (integración)", () => {
       riskAlerts: 0,
       invoicesGenerated: 0,
       lateFees: 0,
+      aldiaSynced: 0,
       onlinePaymentsReconciled: 0,
       collectionFollowUps: 0,
       einvoicesIssued: 0,

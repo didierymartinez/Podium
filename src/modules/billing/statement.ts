@@ -3,6 +3,7 @@ import { runInTenant, type Database } from "@/db/rls";
 import { athletes, creditNotes, enrollments, guardians, invoiceLines, invoices, payments } from "@/db/schema";
 import type { IsoDate } from "@/lib/dates";
 import { balanceOf, guardianCredit } from "./ledger";
+import { aldiaOverdueByAthlete } from "@/modules/aldia/aldia";
 
 export type Movement = {
   date: IsoDate;
@@ -172,8 +173,28 @@ export function agingReport(database: Database, schoolId: string, today: IsoDate
 
 export type AthleteBilling = { overdue: boolean; balance: number };
 
-/** Al día / en mora por alumno (ADM-43): saldo de cuentas abiertas con líneas suyas; en mora si alguna venció. */
-export function athleteBillingStatus(
+/**
+ * Al día / en mora por alumno (ADM-43). En escuelas conectadas a AlDía (#84) también cuenta el estado de la
+ * suscripción de AlDía: en gracia o suspendida es "en mora". Lo facturado antes de migrar sigue en Podium.
+ */
+export async function athleteBillingStatus(
+  database: Database,
+  schoolId: string,
+  athleteIds: string[],
+  today: IsoDate,
+): Promise<Map<string, AthleteBilling>> {
+  const [legacy, aldia] = await Promise.all([
+    legacyBillingStatus(database, schoolId, athleteIds, today),
+    aldiaOverdueByAthlete(database, schoolId, athleteIds),
+  ]);
+  for (const [athleteId, overdue] of aldia) {
+    const entry = legacy.get(athleteId) ?? { overdue: false, balance: 0 };
+    legacy.set(athleteId, { ...entry, overdue: entry.overdue || overdue });
+  }
+  return legacy;
+}
+
+function legacyBillingStatus(
   database: Database,
   schoolId: string,
   athleteIds: string[],

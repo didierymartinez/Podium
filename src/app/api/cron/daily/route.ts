@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { serverEnv } from "@/env";
 import { mailer } from "@/lib/mailer";
 import { notifier } from "@/lib/notifier";
+import { aldiaClient } from "@/modules/aldia/config";
 import { createDailyJobs, runDaily } from "@/modules/cron/daily";
 import { podiumPaymentKeys } from "@/modules/subscription/podium-wompi";
 
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
       appUrl,
       podiumKeys: podiumPaymentKeys(),
       whatsapp: deliveryChannels().whatsapp,
+      aldia: aldiaClient(),
     }),
   );
   const failed = results.filter((r) => !r.ok).length;

@@ -26,8 +26,15 @@ export default async function PaymentsPage({ params, searchParams }: PageProps<"
   ]);
   const sum = (rows: typeof summary) => rows.reduce((s, r) => s + r.total, 0);
 
+  const aldiaReceipt = typeof sp.aldia === "string" && /^\d+$/.test(sp.aldia) ? sp.aldia : null;
+
   return (
     <div className="space-y-4">
+      {aldiaReceipt && (
+        <Card className="border-ok/40 bg-ok/5 p-4 text-sm" role="status">
+          Pago registrado en AlDía con el recibo n.º {aldiaReceipt}. AlDía lo aplicó a las mensualidades del acudiente.
+        </Card>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form className="flex flex-wrap items-end gap-2" action={`/${slug}/cobros/pagos`}>
           <label className="text-sm">
